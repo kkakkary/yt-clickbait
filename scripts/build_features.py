@@ -13,7 +13,7 @@ import pandas as pd
 from ytclickbait.config import load_config
 from ytclickbait.features.embeddings import load_or_embed
 from ytclickbait.features.rules import rule_features
-from ytclickbait.features.sentiment import sentiment_features
+from ytclickbait.features.sentiment import merge_cached_roberta, sentiment_features
 from ytclickbait.features.tfidf import fit_tfidf, save_tfidf, top_terms
 
 log = logging.getLogger("build_features")
@@ -47,7 +47,19 @@ def main() -> None:
         batch_size=s["batch_size"],
     )
     sent.insert(0, "video_id", videos["video_id"])
-    sent.to_parquet(cfg.file("sentiment"), index=False)
+    sent_path = cfg.file("sentiment")
+    if args.skip_roberta:
+        # Keep the saved RoBERTa scores instead of overwriting the shared file with VADER only.
+        cached = pd.read_parquet(sent_path) if sent_path.exists() else None
+        merged = merge_cached_roberta(sent, cached)
+        if merged is not None:
+            sent = merged
+        else:
+            log.warning(
+                "--skip-roberta: no saved RoBERTa scores for these videos; writing VADER-only "
+                "sentiment. Run without --skip-roberta before modeling."
+            )
+    sent.to_parquet(sent_path, index=False)
     log.info("Sentiment features: %s", sent.shape)
 
     t = cfg["tfidf"]
