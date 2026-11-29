@@ -148,3 +148,23 @@ def test_sentiment_effects_rejects_misaligned_or_vader_only_table():
         sentiment_effects(
             videos, rules, sentiment.drop(columns="roberta_score"), targets=["log_views"]
         )
+
+
+def test_sentiment_gain_known_values():
+    from ytclickbait.models.sentiment_analysis import sentiment_gain
+
+    rows = [
+        # target, split, model, r2, rmse
+        ("log_views", "split_group", "controls only", 0.30, 1.10),
+        ("log_views", "split_group", "rules", 0.33, 1.05),
+        ("log_views", "split_group", "rules + sentiment", 0.34, 1.04),
+        ("log_views", "split_time", "rules", 0.50, 0.90),
+        ("log_views", "split_time", "rules + sentiment", 0.49, 0.91),
+    ]
+    comparison = pd.DataFrame(rows, columns=["target", "split", "model", "r2", "rmse"])
+    gain = sentiment_gain(comparison).set_index("split")
+    assert gain.loc["split_group", "r2_gain"] == pytest.approx(0.01)
+    assert gain.loc["split_group", "rmse_gain"] == pytest.approx(0.01)  # lower error = gain
+    assert gain.loc["split_time", "r2_gain"] == pytest.approx(-0.01)  # sentiment hurt here
+    assert gain.loc["split_time", "r2_rules"] == pytest.approx(0.50)
+    assert len(gain) == 2  # one row per target x split, controls-only row ignored

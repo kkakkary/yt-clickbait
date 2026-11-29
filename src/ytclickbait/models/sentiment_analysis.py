@@ -6,7 +6,8 @@ six columns are linear combinations (VADER neg+neu+pos = 1, RoBERTa neg+neu+pos 
 roberta_score = pos - neg), which would make the regression collinear.
 
 Usage: uv run python -m ytclickbait.models.sentiment_analysis
-Writes reports/sentiment_effects.csv. Associations, not causal effects.
+Writes reports/sentiment_effects.csv, and reports/sentiment_gain.csv (R² / RMSE that sentiment
+adds to the Ridge `rules` model, from reports/model_comparison.csv). Associations, not causal.
 """
 
 from __future__ import annotations
@@ -63,6 +64,27 @@ def sentiment_effects(
     return pd.concat(out, ignore_index=True)
 
 
+def sentiment_gain(comparison: pd.DataFrame) -> pd.DataFrame:
+    """What sentiment adds to prediction: `rules + sentiment` vs `rules`, per target and split.
+
+    Input is reports/model_comparison.csv (Ridge, test rows). `r2_gain` > 0 and `rmse_gain` > 0
+    both mean adding sentiment helped.
+    """
+    wide = comparison.pivot_table(
+        index=["target", "split"], columns="model", values=["r2", "rmse"], sort=False
+    )
+    base, plus = "rules", "rules + sentiment"
+    out = pd.DataFrame(
+        {
+            "r2_rules": wide[("r2", base)],
+            "r2_rules_sentiment": wide[("r2", plus)],
+            "r2_gain": wide[("r2", plus)] - wide[("r2", base)],
+            "rmse_gain": wide[("rmse", base)] - wide[("rmse", plus)],
+        }
+    )
+    return out.reset_index()
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     cfg = load_config()
@@ -79,6 +101,15 @@ def main() -> None:
     cols = ["target", "model", "feature", "coef", "ci_low", "ci_high", "p_value", "std_coef"]
     with pd.option_context("display.width", 200, "display.float_format", "{:.4f}".format):
         print(shown[cols].to_string(index=False))
+
+    comparison_path = out / "model_comparison.csv"
+    if not comparison_path.exists():
+        log.warning("%s missing; run scripts/run_comparison.py for the gain table", comparison_path)
+        return
+    gain = sentiment_gain(pd.read_csv(comparison_path))
+    gain.to_csv(out / "sentiment_gain.csv", index=False)
+    with pd.option_context("display.width", 200, "display.float_format", "{:.4f}".format):
+        print(gain.to_string(index=False))
 
 
 if __name__ == "__main__":
