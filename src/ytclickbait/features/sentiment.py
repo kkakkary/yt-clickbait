@@ -60,6 +60,27 @@ def roberta_scores(
     return df
 
 
+ROBERTA_COLUMNS = ["roberta_negative", "roberta_neutral", "roberta_positive", "roberta_score"]
+
+
+def merge_cached_roberta(new: pd.DataFrame, cached: pd.DataFrame | None) -> pd.DataFrame | None:
+    """Fresh VADER table + the RoBERTa columns of a previously saved sentiment table.
+
+    Used by `build_features.py --skip-roberta` so a quick run doesn't drop RoBERTa from the
+    shared file. Both tables carry `video_id`. Returns None when there is no saved table, it has
+    no RoBERTa columns, or its videos differ in content or order (its scores would be stale).
+    """
+    if cached is None or not set(ROBERTA_COLUMNS) <= set(cached.columns):
+        return None
+    new = new.reset_index(drop=True)
+    cached = cached.reset_index(drop=True)
+    if not new["video_id"].equals(cached["video_id"]):
+        return None
+    out = new.copy()
+    out[ROBERTA_COLUMNS] = cached[ROBERTA_COLUMNS]
+    return out
+
+
 def sentiment_features(
     titles: pd.Series, use_roberta: bool = True, **roberta_kwargs
 ) -> pd.DataFrame:
