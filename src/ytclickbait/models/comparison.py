@@ -32,6 +32,7 @@ log = logging.getLogger(__name__)
 MODELS = {
     "controls only": [],
     "rules": ["rules"],
+    "sentiment": ["sentiment"],
     "rules + sentiment": ["rules", "sentiment"],
     "tfidf": ["tfidf"],
     "embeddings": ["embeddings"],
