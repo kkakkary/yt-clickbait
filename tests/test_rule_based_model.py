@@ -41,7 +41,12 @@ def tables():
 
 
 def test_merge_matches_each_video_by_id(tables):
+    
     # Each video should keep its own split and features regardless of row order.
+    # This test checks that `merge_rule_inputs()` matches rows by video ID 
+    # even when the video, split, and rule feature tables are in different orders. 
+    # For example, after the merge, video B should still be in the test set and have an exclamation count of two.
+    
     videos, split, rules = tables
     result = merge_rule_inputs(videos, split, rules).set_index("video_id")
 
@@ -58,6 +63,8 @@ def test_merge_matches_each_video_by_id(tables):
     ("C", "video_id mismatch"),   # The row count stays the same, but C replaces A.
 ])
 def test_rejects_invalid_video_ids(tables, bad_id, expected_error):
+    # This test checks that the function raises an error for duplicate, missing, or mismatched video IDs. 
+    # For example, replacing video A with video C keeps the row count the same, but the IDs no longer match.
     videos, split, rules = tables
     rules.loc[1, "video_id"] = bad_id
 
@@ -72,6 +79,8 @@ def test_rejects_invalid_video_ids(tables, bad_id, expected_error):
     (["HIGH", "LOW"], "numeric"),     # The numeric column contains strings.
 ])
 def test_rejects_invalid_feature_values(tables, bad_values, expected_error):
+    # This test checks that the function rejects invalid values in `caps_ratio`. 
+    # I test three cases: a value outside the zero-to-one range, a missing value, and text in a numeric column.
     videos, split, rules = tables
     rules["caps_ratio"] = bad_values
 
@@ -80,6 +89,8 @@ def test_rejects_invalid_feature_values(tables, bad_values, expected_error):
 
 
 def test_rejects_missing_rule_feature(tables):
+    # I remove `n_exclaim`, the column that counts exclamation marks.
+    # The function expects 14 rule-based features, so the test checks that it raises an error when only 13 are present.
     videos, split, rules = tables
     rules = rules.drop(columns="n_exclaim")  # Remove one of the 14 rule features.
 
@@ -88,6 +99,8 @@ def test_rejects_missing_rule_feature(tables):
 
 
 def test_score_rule_predictions_known_values():
+    # I pass in actual values of 1 and 5 and predicted values of 1 and 3. 
+    # Then I check that the function returns the same values I calculated by hand: an RMSE of √2 and an R-squared of 0.5.
     """Check RMSE and R² against values calculated by hand."""
     scores = score_rule_predictions(y_true=[1, 5], y_pred=[1, 3])
 
