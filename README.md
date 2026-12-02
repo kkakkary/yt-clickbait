@@ -21,9 +21,13 @@ analysts studying engagement.
 | Real data downloaded and processed (78,180 videos) | Done |
 | EDA and feature notebooks | Done (run on real data) |
 | TF-IDF Ridge model for views and engagement | Done: `scripts/run_tfidf_model.py`, `notebooks/03_tfidf_results.ipynb` |
-| Model comparison (rules, TF-IDF, embeddings), OLS effects pooled and within creator, by category | Done: `scripts/run_comparison.py`, `scripts/run_effects.py` |
+| Model comparison (rules, sentiment, TF-IDF, embeddings), OLS effects pooled and within creator, by category | Done: `scripts/run_comparison.py`, `scripts/run_effects.py` |
+| Sentiment effects and gain over rules | Done: `python -m ytclickbait.models.sentiment_analysis`, `notebooks/03_sentiment_results.ipynb` |
+| Embedding title clusters (k = 8, chosen by a k sweep) | Done: `scripts/run_embedding_clusters.py`, `scripts/run_k_sweep.py` |
+| Scaling measurements | Done: features (`scripts/time_features.py`), embeddings (`scripts/time_embeddings.py`), rule-feature Ridge (`notebooks/03_rules_modeling.ipynb`) |
+| Tests in CI, including checks on the real data | Done: `.github/workflows/tests.yml` |
 | Final report and figures | Done: `notebooks/04_report.ipynb` |
-| Robustness checks (title changes, country, language filter, sentiment) | Next, see [Next steps](#next-steps) |
+| Robustness checks (single-title videos, per-country fits) | Done: `scripts/run_robustness.py`; 19 of 24 checks pass, main findings hold (report §8) |
 
 ## Data
 
@@ -32,7 +36,22 @@ by rsrishav, collected with the YouTube Data API. About 200 trending videos per 
 country since August 2020. CC0 license; public metadata only.
 
 The data covers 2020-08-12 to 2024-04-15 (the Kaggle dataset stopped updating then).
-Download with a Kaggle API token in `~/.kaggle/kaggle.json`:
+
+**The data is already in the repo**, stored with [Git LFS](https://git-lfs.com/): the six raw
+files in `data/raw/` (about 1.2 GB) and the processed tables and embeddings in
+`data/processed/` (about 200 MB). After cloning:
+
+```bash
+git lfs install
+git lfs pull                                                   # everything (~1.4 GB)
+git lfs pull --include="data/processed/*"                      # or only the processed data
+```
+
+With the processed data you can skip `build_dataset.py` and the slow part of
+`build_features.py` (see [Running the pipeline](#running-the-pipeline)).
+
+To download the raw files from Kaggle yourself instead, use a Kaggle API token in
+`~/.kaggle/kaggle.json`:
 
 ```bash
 for f in {US,GB,CA}_youtube_trending_data.csv {US,GB,CA}_category_id.json; do
@@ -49,56 +68,89 @@ GB_youtube_trending_data.csv   GB_category_id.json
 CA_youtube_trending_data.csv   CA_category_id.json
 ```
 
-`data/` is gitignored. Raw and processed data are never committed.
+Only these data files are committed (listed in `.gitattributes`); anything else the pipeline
+writes to `data/` and `models/`, such as `tfidf.npz` and the TF-IDF vectorizer, is
+gitignored and rebuilt locally.
 
 ## Setup
 
-Needs [uv](https://docs.astral.sh/uv/). Python is pinned to 3.12 (torch and
-sentence-transformers don't support 3.14 yet).
+Needs [uv](https://docs.astral.sh/uv/) and [Git LFS](https://git-lfs.com/). Python is pinned
+to 3.12 (torch and sentence-transformers don't support 3.14 yet).
 
 ```bash
 uv sync                                   # create .venv and install everything
 uv run pytest -m "not slow"               # fast tests, no model downloads
-uv run pytest                             # includes RoBERTa and MiniLM tests
+uv run pytest                             # also the RoBERTa and MiniLM tests (downloads ~600 MB)
+uv run pytest -m full_data                # checks on the real data (needs git lfs pull)
+uv run ruff check . && uv run ruff format .   # run before pushing; CI fails on lint errors
 ```
 
+**macOS 13 or older.** The lock file pins torch 2.15, which only has macOS wheels for macOS 14
+and later, so `uv sync` fails there. Install without the lock instead (this resolves an older
+torch; results match to within rounding):
+
+```bash
+uv venv --python 3.12
+uv pip install -e . pytest ruff ipykernel
+uv run --no-sync pytest -m "not slow"
+```
+
+For the notebooks, register the environment as a Jupyter kernel:
+`.venv/bin/python -m ipykernel install --user --name yt-clickbait`.
+
 ## Running the pipeline
+
+**Fast path (after `git lfs pull`).** The processed tables, RoBERTa scores and embeddings are
+already in `data/processed/`. Only the TF-IDF matrix needs rebuilding:
+
+```bash
+uv run python scripts/build_features.py --skip-roberta --skip-embeddings
+```
+
+This keeps the saved RoBERTa scores and reuses the saved embeddings (it checks their title
+fingerprint), so it downloads no models.
+
+**Full rebuild from the raw files.** The first run downloads two models (about 600 MB) and
+takes several minutes; it uses the Apple GPU (MPS) when available.
 
 ```bash
 uv run python scripts/build_dataset.py    # raw CSVs -> videos.parquet + split.parquet
 uv run python scripts/build_features.py   # -> rule features, sentiment, TF-IDF, embeddings
 ```
 
-Then the models and the report (about 4 minutes in total):
+**Models and report** (about 4 minutes in total):
 
 ```bash
 uv run python scripts/run_comparison.py   # reports/model_comparison.csv
 uv run python scripts/run_effects.py      # reports/effects.csv, usage_rates.csv
 uv run python scripts/run_tfidf_model.py  # reports/tfidf_*.csv
+uv run python -m ytclickbait.models.sentiment_analysis  # reports/sentiment_*.csv
 uv run python scripts/run_embedding_clusters.py  # reports/embedding_clusters.csv
 # then run notebooks/04_report.ipynb for the figures
 ```
 
-Optional, about 15 minutes: the check behind the choice of 8 title clusters.
+**Optional checks:**
 
 ```bash
-uv run python scripts/run_k_sweep.py      # reports/k_sweep.csv
-uv run python scripts/time_embeddings.py  # reports/embedding_timing.csv (~6 min)
+uv run python scripts/run_k_sweep.py      # reports/k_sweep.csv: why 8 clusters (~10 min)
+uv run python scripts/time_features.py    # reports/feature_timing.csv: scaling (~3 min)
+uv run python scripts/time_embeddings.py  # reports/embedding_timing.csv: scaling (~6 min)
+uv run python scripts/test_evidence.py    # test logs for the spec in reports/test-evidence/
 ```
-
-`build_features.py --skip-roberta --skip-embeddings` runs in seconds if you only need the
-rule features and VADER. First full run downloads two models (about 600 MB) and takes several
-minutes. It uses the Apple GPU (MPS) when available.
 
 ## What's in the repo
 
 ```
+.github/workflows/         CI: tests + ruff on every push; real-data checks on main
 configs/config.yaml        All settings: paths, countries, seed, model names, TF-IDF params
-data/raw/                  Kaggle files go here (gitignored)
-data/processed/            Pipeline outputs (gitignored)
-models/                    Saved TF-IDF vectorizer and later models (gitignored)
-notebooks/                 01 EDA, 02 feature checks, 03 modeling (next phase)
-reports/figures/           Saved plots
+data/raw/                  The six Kaggle files (Git LFS)
+data/processed/            Pipeline outputs; the tables and embeddings are in Git LFS
+docs/SPEC.md               Requirements, test cases, status against the spec
+docs/AGENT_LOG.md          AI tools used, for what, and where the agent was wrong
+models/                    Saved TF-IDF vectorizer (gitignored, rebuilt by build_features)
+notebooks/                 01 EDA, 02 feature checks, 03 rules / sentiment / TF-IDF results,
+                           04 final report
+reports/                   Result CSVs; figures/ (gitignored); test-evidence/ logs
 scripts/                   Command-line entry points for the pipeline
 src/ytclickbait/
   config.py                Loads the YAML and resolves paths
@@ -114,9 +166,12 @@ src/ytclickbait/
   models/tfidf_model.py    Ridge on TF-IDF + controls, scoring, top terms
   models/comparison.py     Controls vs rules vs TF-IDF vs embeddings, both splits
   models/effects.py        OLS with channel-clustered CIs, pooled and fixed effects
+  models/embedding_model.py   k-means title clusters; shared Ridge fit and scoring
+  models/sentiment_analysis.py   Sentiment effects and R² gain over the rules
+  rule_based_model_inputs.py     Merge and validate inputs for the rule-feature models
   report.py                Rank tactics: effective, overused, confounded, backlash
-  models/                  Other models: next phase
-tests/                     pytest suite on small synthetic data (no real data needed)
+tests/                     pytest suite, mostly small synthetic data; `full_data` tests
+                           check the real files (types, ranges, missing values, joins)
 ```
 
 ### Outputs (`data/processed/`)
@@ -192,12 +247,15 @@ pipeline sets up these controls:
   was rejected because it leaks the row's own views: it falls exactly as that video's views
   rise. `log_views - baseline` reads as "views compared to that creator's usual." It only
   carries information for `split_time`; under `split_group` test channels are never in train.
-- **Two splits.** `split_group` keeps every channel entirely in train or test, which tests
-  whether the model works for creators it has never seen. `split_time` uses only channels
-  with at least 10 videos and tests on each channel's latest 20%, which holds the creator
-  fixed (like a per-creator model). Comparing feature effects across the two shows
-  confounding: an effect that flips sign within channels was really about which channels
-  use it.
+- **Two splits, two questions.** `split_group` keeps every channel entirely in train or
+  test: *can a title alone predict how a video does?* There the title may stand in for
+  channel information (topic, genre, size), so its gain is what the title reveals, not what
+  it adds. `split_time` uses only channels with at least 10 videos and tests on each
+  channel's latest 20%, with the channel baseline as a control: *does the title matter
+  beyond who made it?* Neither is "the" headline; the report shows both.
+- **Pooled vs. within creator.** OLS with channel fixed effects compares a creator's titles
+  only with that creator's other titles. An effect that shrinks or flips sign from the
+  pooled model was really about which channels use the tactic.
 - **Time and context controls.** `publish_week` (news cycles, holidays, platform changes),
   publish hour and weekday (UTC; creator time zone isn't in the data), category, tag count, description length, number of countries.
 - **Not available in the data.** Subscriber count, thumbnail, video length, outside
@@ -212,66 +270,52 @@ Compare") only began rolling out in July 2025, after this dataset ends (April 20
 A/B variants can't appear. Result: 2.9% of videos (about 2,300) trended under more than one
 title.
 
-## Next steps
+## Analysis and results
 
-### 1. Baseline models for log(views)
+Full write-up, figures and numbers: `notebooks/04_report.ipynb`.
 
-Each model gets the same controls: `log_age_days`, category, `publish_week`,
-`publish_hour_utc`, `publish_dow_utc`, `n_tags`, `desc_len`, `n_countries`.
+**1. Prediction (does the title add anything?).** Ridge on [title features + the same
+controls] vs. controls only, for `log_views`, `log_likes_per_view` and
+`log_comments_per_view`, on both splits (`reports/model_comparison.csv`). Controls:
+`log_age_days`, category, `publish_week`, `publish_hour_utc`, `publish_dow_utc`, `n_tags`,
+`log(1 + desc_len)`, `n_countries`, plus the channel baseline for `split_time`.
 
-| Model | Title features | Algorithm |
-|-------|----------------|-----------|
-| Controls only | none | Ridge (floor every title model must beat) |
-| (a) Rules | 14 clickbait features + VADER + RoBERTa | OLS (readable coefficients) and Ridge |
-| (b) TF-IDF | 21k word and phrase weights | Ridge, alpha by cross-validation |
-| (c) Embeddings | 384-dim MiniLM vectors | Ridge, then LightGBM if Ridge is weak |
+| Views, R² gain over controls | Unseen channels | Same creators, later videos |
+|---|---|---|
+| Rules (14 clickbait features) | +0.016 | +0.002 |
+| Embeddings (MiniLM) | +0.063 | +0.014 |
+| TF-IDF (word 1–2 grams) | +0.100 | +0.014 |
 
-Report RMSE and R² on held-out data for **both** splits:
+Titles help predict views for creators the model has never seen, mostly because they reveal
+the topic and kind of channel. Once the creator is known, titles add almost nothing to views.
 
-- `split_group` (creators never seen in training): does the title help predict views for a
-  new creator?
-- `split_time` (same creators, later videos), with the channel baseline added: does the
-  title help beyond what that creator usually gets?
+**2. Which tactics go with views.** OLS on the rule features with channel-clustered 95% CIs,
+pooled and within creator (`reports/effects.csv`). No tactic clearly raises views within a
+creator; exclamation marks and clickbait phrases go with slightly fewer views. Hashtags,
+caps, `|` or `:`, emoji and second person look helpful pooled, but more than 80% of that
+disappears within creator.
 
-The gain over "controls only" is the title's contribution. Expect it to be small;
-how small is a result in itself.
+**3. Engagement.** The same models for likes and comments per view (rows where the creator
+turned them off are excluded, not zero). Numbers in titles go with fewer likes and comments
+per view. No tactic clearly helps views while hurting engagement, so the data do not show the
+classic "clickbait backlash".
 
-### 2. Which tactics go with views, and which are overused
+**4. By category.** The same models for each of the top 10 categories. Effects are mostly
+unclear; Music shows the most negative tactics.
 
-- OLS on rule features with channel-clustered standard errors. Report effect sizes
-  ("one extra `!` goes with X% more or fewer views") and confidence intervals.
-- Same model with **channel fixed effects** (within-creator). Compare coefficients with the
-  pooled model: an effect that shrinks or flips sign was about which channels use the tactic,
-  not the tactic itself. This answers the instructor's pooled vs. single-creator question.
-- Top positive and negative TF-IDF terms from the Ridge model, controls included.
-- "Overused" = common tactics (high usage rate) whose effect is near zero or negative.
+**5. Title clusters.** k-means (k = 8) on the embeddings groups titles by topic and format.
+The highest and lowest held-out residuals (sports and football highlights) are driven by a
+few channels, so they describe those channels more than how titles are written.
 
-### 3. Engagement
+**6. Robustness.** Effects and the model comparison rerun on single-title videos and on
+videos that trended in the US, GB and CA (`scripts/run_robustness.py`, about 45 min). The
+main findings hold in every subset; the exact share of the pooled boost that disappears and
+the TF-IDF vs. embeddings order within creators vary (report §8).
 
-Repeat step 2 with `log_likes_per_view` and `log_comments_per_view` as targets. Rows where
-the creator disabled likes or comments are excluded, not treated as zero. Key question: do
-tactics that raise views also lower likes or comments per view (the clickbait "backlash")?
+### Not done
 
-### 4. By category
-
-Fit the rule-feature models per category (top ~10 categories by count; small ones pooled
-into "Other"), or add feature × category interactions. Report where tactics work and where
-they backfire, e.g. caps in Gaming vs. News & Politics.
-
-### 5. Robustness checks
-
-- Title changes: rerun on videos with one title only (drops 2.9%) and compare.
-- Country: fit US-only, GB-only, CA-only.
-- Language filter: rerun with every title kept and confirm conclusions hold.
-- Sentiment: VADER vs. RoBERTa (correlation is only 0.48, so they measure different things).
-
-### 6. Stretch goals
-
-- Fine-tune a small transformer (e.g. DistilBERT) to predict `log_views` from the title and
-  compare it with the embedding + Ridge model.
-- Use the YouTube Data API to fetch subscriber counts and video length, two confounders
-  this dataset doesn't have.
-- Interactive tool: paste a title, see its clickbait features and how similar titles did.
+- Stretch goals: fine-tune a small transformer on titles; fetch subscriber counts and video
+  length from the YouTube Data API (two confounders this dataset doesn't have).
 
 ## Limitations
 
@@ -280,3 +324,9 @@ they backfire, e.g. caps in Gaming vs. News & Politics.
 - **Correlation, not causation.** The controls narrow other explanations but can't rule them
   out.
 - **English only.** Non-English titles are dropped; the count is logged by country.
+- **Creator control is partial.** The channel baseline is each channel's typical views, used
+  for all three targets, so on `split_time` the creator's usual likes and comments per view
+  are not controlled. `split_time` also covers only channels with at least 10 videos.
+- **Robustness is partial.** 19 of 24 pre-set checks pass; the failures are about exact
+  sizes (how much of a pooled effect disappears, TF-IDF vs. embeddings), not about the main
+  findings. Country subsets overlap, so they are not independent replications.

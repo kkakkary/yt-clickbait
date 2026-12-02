@@ -1,0 +1,25 @@
+subset,n_videos,check,passed,detail
+single_title,75911,E1,True,no flips
+single_title,75911,E2,True,none helps
+single_title,75911,E3,True,"has_hashtag 0.93, caps_ratio 0.82, has_pipe_or_colon 0.86, n_emoji 0.86, has_second_person 0.81"
+single_title,75911,E4,True,"likes hurts, comments hurts"
+single_title,75911,P1,True,order holds
+single_title,75911,P2,False,"rules +0.002, tfidf +0.031, embeddings +0.014, rules + embeddings +0.014"
+US,46047,E1,True,no flips
+US,46047,E2,True,none helps
+US,46047,E3,False,"has_hashtag 0.90, caps_ratio 0.83, has_pipe_or_colon 0.82, n_emoji 0.84, has_second_person 0.78"
+US,46047,E4,True,"likes hurts, comments hurts"
+US,46047,P1,True,order holds
+US,46047,P2,True,"rules +0.003, tfidf +0.016, embeddings +0.008, rules + embeddings +0.010"
+GB,47221,E1,True,no flips
+GB,47221,E2,True,none helps
+GB,47221,E3,False,"has_hashtag 0.79, caps_ratio 0.87, has_pipe_or_colon 0.93, n_emoji 0.80, has_second_person 0.93"
+GB,47221,E4,True,"likes hurts, comments no clear effect"
+GB,47221,P1,False,split_time/log_views: tfidf 0.676 < embeddings 0.682
+GB,47221,P2,True,"rules +0.002, tfidf +0.006, embeddings +0.012, rules + embeddings +0.012"
+CA,47756,E1,True,no flips
+CA,47756,E2,True,none helps
+CA,47756,E3,False,"has_hashtag 0.90, caps_ratio 0.93, has_pipe_or_colon 0.68, n_emoji 0.85, has_second_person 0.09"
+CA,47756,E4,True,"likes hurts, comments hurts"
+CA,47756,P1,True,order holds
+CA,47756,P2,True,"rules +0.004, tfidf +0.026, embeddings +0.019, rules + embeddings +0.022"

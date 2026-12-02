@@ -1,0 +1,6 @@
+n_titles,rules_seconds,vader_seconds,tfidf_seconds,fast_path_seconds,roberta_seconds,roberta_titles_per_second,machine
+10000,0.507,0.252,0.231,0.990,,,"arm64 macOS-13.3.1, CPU"
+40000,2.040,0.978,0.800,3.818,,,"arm64 macOS-13.3.1, CPU"
+78180,3.880,1.953,1.627,7.460,,,"arm64 macOS-13.3.1, CPU"
+1000,,,,,16.575,60.330,"arm64 macOS-13.3.1, CPU"
+4000,,,,,63.873,62.624,"arm64 macOS-13.3.1, CPU"
