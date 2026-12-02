@@ -41,8 +41,9 @@ def tables():
 
 
 def test_merge_matches_each_video_by_id(tables):
-    # Check that each video gets the correct split and rule features by ID, even when row order differs.
-    # For example, after the merge, video B should still be in the test set and have an exclamation count of two.
+    # Check that each video gets the correct split and rule features by ID, even when row
+    # order differs. For example, after the merge, video B should still be in the test set
+    # and have an exclamation count of two.
     videos, split, rules = tables
     result = merge_rule_inputs(videos, split, rules).set_index("video_id")
 
@@ -60,7 +61,8 @@ def test_merge_matches_each_video_by_id(tables):
 ])
 def test_rejects_invalid_video_ids(tables, bad_id, expected_error):
     # Check that duplicate, missing, or mismatched video IDs raise an error.
-    # For example, replacing video A with video C keeps the row count the same, but the IDs no longer match.
+    # For example, replacing video A with video C keeps the row count the same, but the IDs
+    # no longer match.
     videos, split, rules = tables
     rules.loc[1, "video_id"] = bad_id
 
@@ -76,7 +78,8 @@ def test_rejects_invalid_video_ids(tables, bad_id, expected_error):
 ])
 def test_rejects_invalid_feature_values(tables, bad_values, expected_error):
     # Check that out-of-range, missing, or non-numeric uppercase ratios raise an error.
-    # I test three cases: a value outside the zero-to-one range, a missing value, and text in a numeric column.
+    # I test three cases: a value outside the zero-to-one range, a missing value, and text in
+    # a numeric column.
     videos, split, rules = tables
     rules["caps_ratio"] = bad_values
 
