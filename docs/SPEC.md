@@ -134,8 +134,8 @@ Each requirement traces to the code that implements it and the test(s) that veri
 | ★FR-2 | The system shall compute, for every title, the 14 clickbait features listed in §3.2 (`rule_features.parquet`), with all outputs numeric and index-aligned to the input titles. | H / S | `features/rules.py` | UT-2, UT-3, FT-2 |
 | ★FR-3 | The system shall assign every video to `split_group` ∈ {train, test} such that **no `channel_id` appears in both**, and to `split_time` ∈ {train, test, excluded} as follows. Videos from channels with fewer than 10 videos are excluded. Within each remaining channel with `n` videos, sort by `published_at` ascending, preserving input row order for equal timestamps. Assign the last `ceil(0.20 × n)` videos to test and the rest to train. The latest train timestamp may equal the earliest test timestamp. | H / S | `data/split.py` | UT-4, UT-5 |
 | FR-4 | After removing emojis, URLs, hashtags, mentions, and digits for language analysis, the system shall drop a title as non-English if more than 50% of its letters are non-Latin, or if it has fewer than `language.min_letters` Latin letters (default 10) and at least one non-Latin letter. For titles with at least that many Latin letters, the system shall also drop the title if the detector label is other than `english` (including `unknown`) and either the title contains a word from the filter's French, Spanish, and Portuguese word list (`FOREIGN_WORDS`) or at least 20% of its words contain a non-ASCII Latin letter. Each dropped video shall be counted once for each country where it trended, and those counts shall be logged. | H / V | `data/language.py` | `test_language.py`, FT-1 |
-| FR-5 | The system shall produce VADER (compound, pos, neu, neg) and RoBERTa (neg, neu, pos, pos−neg) sentiment for each title. | M / S | `features/sentiment.py` | `test_sentiment.py` |
-| FR-6 | The system shall fit a controls-only Ridge baseline and title-feature models (rules, TF-IDF, embeddings) for `log_views`, and report RMSE and R² on the test rows of both splits. | H / V | `models/comparison.py`, `scripts/run_comparison.py` | UT-35 – UT-39, FT-3 |
+| FR-5 | The system shall produce VADER (compound, pos, neu, neg) and RoBERTa (neg, neu, pos, pos−neg) sentiment for each title. | M / S | `features/sentiment.py` | `test_sentiment.py`, UT-48, UT-49 |
+| FR-6 | The system shall fit a controls-only Ridge baseline and title-feature models (rules, sentiment, TF-IDF, embeddings) for `log_views`, and report RMSE and R² on the test rows of both splits. | H / V | `models/comparison.py`, `scripts/run_comparison.py` | UT-35 – UT-39, FT-3 |
 | FR-7 | The system shall report OLS coefficients with channel-clustered 95 % CIs for each rule feature, pooled and with channel fixed effects, for all three targets, overall and per top-10 category. | H / V | `models/effects.py`, `scripts/run_effects.py` | UT-29 – UT-34, FT-3 |
 | FR-8 | The system shall record per video `n_distinct_titles`, `title_changed`, `first_title`, `last_title`, `countries`, `n_countries`, `days_trending`, and map `category_id` to `category_name` from the country JSON files. | M / S | `data/clean.py` | `test_title_history`, `test_categories_mapped` |
 | FR-9 | The system shall produce a report with figures ranking tactics by effect size (most effective) and by high usage with near-zero or negative effect (most overused), for views and engagement. | H / V | notebook 03, `reports/` (not started) | Review of `reports/figures/` |
@@ -144,6 +144,7 @@ Each requirement traces to the code that implements it and the test(s) that veri
 | FR-12 | The system shall group titles with k-means on embeddings fitted on train rows only, and for each cluster report: size, mean `log_views` residual from the controls-only model on test rows, and the 5 titles closest to the centre. Results shall be described as title *topics/formats*, never as caps, emoji or punctuation effects (EA-1 – EA-3). | M / V | `scripts/run_embedding_clusters.py`, [cluster report](../reports/embedding_clusters.csv); k = 8 chosen with `scripts/run_k_sweep.py` ([sweep](../reports/k_sweep.csv)) | UT-18, FT-7 |
 | FR-13 | The system shall fit Ridge on [TF-IDF + controls] for each of the three targets, using only train rows with a non-missing target, choose alpha by cross-validation on those rows (folds grouped by `channel_id` for `split_group`), and report RMSE, R², alpha and row counts on test rows for both splits, next to a controls-only Ridge. Controls are `log_age_days`, `n_tags`, `log(1 + desc_len)`, `n_countries`, category, `publish_week`, `publish_hour_utc`, `publish_dow_utc`, plus the channel baseline for `split_time` only. It shall also save the 30 most positive and 30 most negative TF-IDF coefficients per target and split. | H / V | `models/tfidf_model.py`, `scripts/run_tfidf_model.py`, `notebooks/03_tfidf_results.ipynb` | UT-19 – UT-44, FT-8, FT-9 |
 | FR-14 | The system shall rerun the overall pooled and within-creator OLS effects (FR-7) and the Ridge comparison (controls only, rules, TF-IDF, embeddings, rules + embeddings; both splits; three targets) on five subsets: videos with a single title (EA-4), and videos that trended in the US, in GB and in CA. Subsets keep the full run's split labels, channel baselines and TF-IDF vocabulary. A subset **passes** when: (E1) no within-creator tactic verdict flips from helps to hurts or back; (E2) no tactic clearly raises views within creator; (E3) for hashtag, caps ratio, `\|` or `:`, emoji and second person more than 80 % of the pooled views effect disappears within creator; (E4) numbers in titles do not clearly raise likes or comments per view within creator; (P1) TF-IDF ≥ embeddings > rules > controls only in R² for every split × target, within 0.005; (P2) the `split_time` views gain over controls stays ≤ 0.03 for every model. A verdict moving to "no clear effect" is not a failure (smaller samples widen CIs). Criteria set 2026-12-01, before the run. | M / V | `models/robustness.py`, `scripts/run_robustness.py` | UT-47, FT-10 |
+| FR-15 | The system shall report OLS coefficients with channel-clustered 95 % CIs for `vader_compound` and `roberta_score`, added to the 14 rule features and the FR-7 controls, pooled and with channel fixed effects, for all three targets on all videos (`reports/sentiment_effects.csv`, same columns as `effects.csv`). Only one score per method enters the model (SA-6). Rows with a missing target are dropped, not set to 0. It shall also report the R² and RMSE gain of `rules + sentiment` over `rules` per target and split from `model_comparison.csv` (`reports/sentiment_gain.csv`). | M / V | `models/sentiment_analysis.py`, `notebooks/03_sentiment_results.ipynb` | UT-50 – UT-53, FT-11 |
 
 ### 2.2 Non-Functional Requirements
 
@@ -195,8 +196,10 @@ the language filter: **78,180 unique English videos** (4,050 of 82,230 dropped a
 | `tfidf.npz` | 78 k × ~21 k sparse | word 1–2-gram weights (vectorizer in `models/tfidf_vectorizer.pkl`) |
 | `embeddings.npy` | 78 k × 384 float32 | normalized all-MiniLM-L6-v2 vectors (cache keyed by title fingerprint) |
 | `reports/tfidf_metrics.csv` | 12 rows | target, split, model, alpha, n_train, n_test, RMSE, R², R² gain vs. controls |
-| `reports/model_comparison.csv` | 36 rows | model × target × split with RMSE, R², gains over controls, `primary` flag |
+| `reports/model_comparison.csv` | 42 rows | model × target × split with RMSE, R², gains over controls, `primary` flag |
 | `reports/effects.csv` | 924 rows | OLS coefficient, SE, 95 % CI, standardized effect, % effect per target, scope (overall + top-10 categories), model (pooled / fixed effects) |
+| `reports/sentiment_effects.csv` | 96 rows | same columns as `effects.csv`, overall scope only; 14 rule features + `vader_compound` + `roberta_score` × 3 targets × 2 models |
+| `reports/sentiment_gain.csv` | 6 rows | target, split, R² of rules and rules + sentiment, R² gain, RMSE gain |
 | `reports/usage_rates.csv` | 14 rows | share of titles using each rule feature |
 | `reports/tfidf_top_terms.csv` | 360 rows | target, split, direction, term, coefficient (30 positive + 30 negative per target and split) |
 
@@ -238,7 +241,7 @@ versioned in Git.
 |----|------------------------|-------------|------------|
 | TA-1 | TF-IDF lowercases and its token pattern drops punctuation (it keeps `$` and single digits). | Caps and `!` / `?` findings come from rule features only. | — |
 | TA-2 | Terms are mostly topics, formats and names (`epl`, `mv`, `trailer`, `reaction`), so TF-IDF partly identifies category, series and creator (the same confound as EA-5). Engagement R² gains are large (up to +0.27) and mostly reflect this. | Top terms are described as topics/formats, never as clickbait tactics. The `split_time` `log_views` gain (+0.014) is the cleanest title-only estimate. | FT-8 |
-| FT-9 | Final report | FT-3 and FT-8 passed; `build_features.py` run | 1. `run_comparison.py` 2. `run_effects.py` 3. Execute `notebooks/04_report.ipynb` 4. A person reads the figures and findings | `reports/model_comparison.csv` (36 rows: 6 models × 3 targets × 2 splits), `effects.csv`, `usage_rates.csv`; six figures in `reports/figures/`; findings name tactics only when their CI excludes 0 and describe the rest as unclear | Figures regenerate from the CSVs (FR-7, FR-9, EF-1 – EF-8) |
+| FT-9 | Final report | FT-3 and FT-8 passed; `build_features.py` run | 1. `run_comparison.py` 2. `run_effects.py` 3. Execute `notebooks/04_report.ipynb` 4. A person reads the figures and findings | `reports/model_comparison.csv` (42 rows: 7 models × 3 targets × 2 splits), `effects.csv`, `usage_rates.csv`; six figures in `reports/figures/`; findings name tactics only when their CI excludes 0 and describe the rest as unclear | Figures regenerate from the CSVs (FR-7, FR-9, EF-1 – EF-8) |
 | TA-3 | Vocabulary and IDF weights are fit on rows that are train under both splits (`build_features.py`). | No test title shapes the vocabulary (NFR-1). The model's scaler, one-hot categories, baseline fill and alpha search also use train rows only. | UT-19, UT-23 – UT-25 |
 | TA-4 | Ridge coefficients on correlated n-grams (a word and the phrases containing it) are shared between them. | Read top terms as a group, and trust terms that appear under both splits more. | FT-8 |
 | TA-5 | Rows with likes or comments disabled have NaN engagement and are skipped, never set to 0. | Row counts differ by target (see `n_train` / `n_test`). | UT-20 |
@@ -272,6 +275,17 @@ versioned in Git.
 | EF-6 | `n_chars` and `n_words` describe length, and `caps_ratio` is nonzero in almost every title. | Length features are controls, not ranked as tactics; `caps_ratio` counts as used at 0.5 or more. | UT-44 |
 | EF-7 | "Common" means used in at least 10 % of titles; "overused" means common and not clearly helpful (within-creator CI not above 0). | The threshold is a judgment call (`report.HIGH_USAGE`). | UT-41 |
 | EF-8 | Titles use different tactics in different categories and channels. | The pooled model can credit a tactic with a channel's size; compare with the within-creator model before believing a pooled effect. | UT-29, UT-43 |
+
+**Sentiment assumptions** (apply to FR-5 and FR-15):
+
+| ID | Assumption / constraint | Consequence | Checked by |
+|----|------------------------|-------------|------------|
+| SA-1 | RoBERTa (`cardiffnlp/twitter-roberta-base-sentiment-latest`) was trained on tweets, not video titles. | Used as a second, context-aware score next to VADER, not as ground truth. | `test_sentiment.py::test_roberta_signs` (slow; signs only) |
+| SA-2 | RoBERTa input is truncated at 64 tokens (`max_length=64`); titles are at most 100 characters. | Words past token 64 are not scored. The share of titles affected is not measured yet. | — |
+| SA-3 | VADER runs on the raw title, so caps, `!` and some emoji change the score (e.g. "pasta night" 0, with 😱 −0.70, 😂 +0.44, 🔥 −0.34; ❤️ and 🤩 stay 0). | VADER overlaps with `caps_ratio`, `n_exclaim` and `n_emoji`; FR-15 fits sentiment together with the rule features, so its effect is net of them. | `test_sentiment.py::test_vader_reads_caps_and_exclamation` |
+| SA-4 | 52 % of titles score exactly 0 on VADER compound (no lexicon word). | VADER effects rest on the other half of titles; RoBERTa scores every title. | — (real data, 2026-12-02) |
+| SA-5 | VADER and RoBERTa agree only moderately: Pearson r = 0.48 between `vader_compound` and `roberta_score` on the 78,180 titles. | Both scores are reported side by side (FR-15) rather than one standing in for the other. | `notebooks/03_sentiment_results.ipynb` |
+| SA-6 | VADER neg + neu + pos = 1, RoBERTa neg + neu + pos = 1, and `roberta_score` = pos − neg. | Only `vader_compound` and `roberta_score` enter the FR-15 OLS; the other columns would make it collinear. | UT-52 (rejects a table without `roberta_score`) |
 
 ---
 
@@ -325,6 +339,7 @@ flowchart LR
       TFM["tfidf_model.py"]
       CMP["comparison.py"]
       EFF["effects.py"]
+      SA["sentiment_analysis.py"]
     end
     S1["scripts/build_dataset.py"] --> LD
     S1 --> SP
@@ -336,6 +351,8 @@ flowchart LR
     CP --> S2
     EM -.->|"embeddings.npy"| EMM
     TF -.->|"tfidf.npz"| TFM
+    SE -.->|"sentiment.parquet"| SA
+    EFF --> SA
     S3["scripts/run_tfidf_model.py"] --> TFM
     CP --> S3
     NB["notebooks 01-03"] --> MO
@@ -350,6 +367,7 @@ flowchart LR
     T -.->|"verifies"| TFM
     T -.->|"verifies"| CMP
     T -.->|"verifies"| EFF
+    T -.->|"verifies"| SA
     T -.->|"verifies"| RPT
 ```
 
@@ -487,6 +505,12 @@ just editing the test.
 | UT-45 | `test_embeddings.py::test_saved_embeddings_match_real_titles` (full_data; skipped without the real files) | Real `videos.parquet` and `embeddings.npy` present | Load both and the `.sha256` | Shape (number of videos, 384), `float32`, every norm 1 ± 1e-5; `.sha256` equals `titles_fingerprint` of today's titles and model, so row *i* is video *i*'s title | — (FR-10, NFR-4) |
 | UT-46 | `test_processed_data.py` (5 tests; full_data; skipped without the real files) | Real `videos`, `split`, `rule_features`, `sentiment` parquet files | Load all four | Joins: ~78,180 unique `video_id`s in the same order in every table. Types / ranges: integer non-negative counts, UTC dates, hour 0–23, rates in [0, 1], sentiment in its range, `log_views` = log(views). Missing: none in keys or titles; likes / comments per view missing exactly when YouTube hides them. `split_group` shares no channel between train and test | — (NFR-1, NFR-4) |
 | UT-47 | `test_robustness.py` (5 tests; `::test_take_keeps_tables_aligned_and_labels_unchanged` is the main one) | Synthetic videos, split, rules, a dense and a sparse block | `subset_masks`, `take`, `effect_checks`, `prediction_checks` | Masks pick the right videos; every table keeps the same rows in the same order and split labels don't change; misaligned tables raise; each pass criterion fails on a table built to break it | — (FR-14) |
+| UT-48 | `test_sentiment.py::test_skip_roberta_keeps_saved_roberta_columns` | Fresh VADER table and a saved table with RoBERTa columns, same 3 videos | `merge_cached_roberta` | VADER columns then the 4 RoBERTa columns; RoBERTa values equal the saved ones; `video_id` order kept | — (FR-5) |
+| UT-49 | `test_sentiment.py::test_skip_roberta_refuses_unusable_saved_table` (4 cases) | No saved table; VADER-only saved table; same videos in another order; different videos | `merge_cached_roberta` | Returns `None` in every case (no stale scores reused) | — (FR-5, NFR-4) |
+| UT-50 | `test_sentiment.py::test_sentiment_effects_recovers_known_effect` | 50 channels × 30 videos with different audience sizes; `log_views` rises 0.5 per unit of `vader_compound`, `roberta_score` has no effect | `sentiment_effects` on `log_views` | Fixed-effects `vader_compound` coef 0.5 ± 0.05 with CI above 0; `roberta_score` CI contains 0; both pooled and fixed-effects rows present | — (FR-15) |
+| UT-51 | `test_sentiment.py::test_sentiment_effects_drops_missing_targets` | Same data; 100 `log_likes_per_view` set to NaN | `sentiment_effects` on `log_likes_per_view` | `n` = all videos − 100 | — (FR-15) |
+| UT-52 | `test_sentiment.py::test_sentiment_effects_rejects_misaligned_or_vader_only_table` | Same data; sentiment rows reversed, or `roberta_score` dropped | `sentiment_effects` | Raises `ValueError` ("out of sync" / names `roberta_score`) | — (FR-15, NFR-4, SA-6) |
+| UT-53 | `test_sentiment.py::test_sentiment_gain_known_values` | 5 comparison rows with known R² / RMSE, incl. a controls-only row | `sentiment_gain` | R² gain +0.01 and RMSE gain +0.01 on `split_group`, R² gain −0.01 on `split_time`; one row per target × split | — (FR-15) |
 
 ### 5.2 Functional Test Cases
 
@@ -501,6 +525,7 @@ just editing the test.
 | FT-7 | Embedding clusters report | FT-6 passed | 1. `fit_clusters` on train rows 2. For each cluster, compute size, mean controls-only residual on test rows, 5 titles nearest the centre 3. A person reads the write-up | Report lists every cluster with the three items; wording describes topics/formats and makes no caps, emoji or punctuation claims | Report saved to `reports/` (FR-12, EA-1 – EA-3) |
 | FT-8 | TF-IDF model results | FT-2 passed; `tfidf.npz` and vectorizer built | 1. `uv run python scripts/run_tfidf_model.py` 2. Open `notebooks/03_tfidf_results.ipynb` 3. A person reads the top terms | 12 metric rows (3 targets × 2 splits × controls / TF-IDF) with RMSE, R², n; top-term CSV with 60 terms per target and split; no test row used in fitting; wording treats top terms as topics/formats (TA-2) | CSVs in `reports/` (git-ignored; regenerate with the script) (FR-13, TA-2, TA-4) |
 | FT-10 | Robustness checks | FT-3, FT-6 passed | 1. `uv run python scripts/run_robustness.py` 2. Read `reports/robustness_summary.csv` | Every subset passes E1 – E4 and P1 – P2 (FR-14), or each failure is explained in the report | `reports/robustness_*.csv` (FR-14, EA-4) |
+| FT-11 | Sentiment effects and gain | FT-2 run with RoBERTa; FT-3 passed | 1. `uv run python -m ytclickbait.models.sentiment_analysis` 2. Open `notebooks/03_sentiment_results.ipynb` | `sentiment_effects.csv` with 96 rows (16 features × 3 targets × 2 models); `sentiment_gain.csv` with 6 rows (3 targets × 2 splits); results described as associations | CSVs in `reports/` (FR-15, SA-5) |
 
 ---
 
@@ -551,7 +576,7 @@ Update 11/28: The embeddings implementation is complete. Spec driven development
 | FR-3 splits | **Met** |
 | FR-4 language filter | **Met** (3rd iteration; validated by sampling dropped titles) |
 | FR-5 sentiment | **Met** |
-| FR-6 baseline & title models | **Met** (`comparison.py`: controls only, rules, rules + sentiment, TF-IDF, embeddings, rules + embeddings; 3 targets × 2 splits on real data) |
+| FR-6 baseline & title models | **Met** (`comparison.py`: controls only, rules, sentiment, rules + sentiment, TF-IDF, embeddings, rules + embeddings; 3 targets × 2 splits on real data) |
 | FR-7 coefficients, fixed effects, by category | **Met** (`effects.py`; pooled and within-creator, overall and top-10 categories, 3 targets) |
 | FR-8 title / trending history, categories | **Met** (2.9 % of videos changed title) |
 | FR-9 final report and figures | **Met** (`notebooks/04_report.ipynb`; six figures; rankings from `report.py`) |
@@ -572,6 +597,9 @@ Update 11/28: The embeddings implementation is complete. Spec driven development
 | UT-19 – UT-28, FT-8 | **Passing** (UT-19, UT-24 and UT-25 mirror the NFR-1 leakage tests; a review found the baseline-fill leak and the vocabulary check, both fixed) |
 | UT-47 | **Passing** (`test_robustness.py`, 5 tests; each criterion shown to fail on a table built to break it) |
 | FT-10 | **Run** (see FR-14 status: 19 of 24 checks pass, the 5 failures explained there and in the report §8) |
+| FR-15 sentiment effects | **Met** (`sentiment_analysis.py`, [effects](../reports/sentiment_effects.csv), [gain](../reports/sentiment_gain.csv), [notebook](../notebooks/03_sentiment_results.ipynb)). Within creator, neither score clearly goes with views; more negative titles go with slightly more comments per view (−0.018 per SD for VADER, −0.010 for RoBERTa, both CIs exclude 0). Adding sentiment to the rules gains < 0.001 R² for views and up to +0.011 for comments per view |
+| UT-48 – UT-53 | **Passing** (`test_sentiment.py`: UT-48, UT-49 for the `--skip-roberta` merge; UT-50 – UT-53 for FR-15) |
+| FT-11 | **Run** on the real data (96 + 6 rows; 2026-11-28) |
 | UT-29 – UT-34 | **Passing** (`test_effects.py`, 6 tests: fixed effects recover the planted within-channel −0.10 while pooled OLS is biased upward; missing targets dropped, not zeroed; clustered SE wider than naive) |
 | UT-35 – UT-39 | **Passing** (`test_comparison.py`, 5 tests: informative block beats controls and noise doesn't; test rows don't change scaling or fit; same rows scored for every model; controls-only baseline required) |
 | UT-40 – UT-44 | **Passing** (`test_report.py`, 5 tests: verdict uses the CI, not the point estimate; ranking and overuse; pooled-vs-within confound flag; backlash flag) |
@@ -592,6 +620,7 @@ Update 11/28: The embeddings implementation is complete. Spec driven development
 | UT-46: trending date may be up to one day before publication | 55 real videos trend up to 9 h "before" publication because `trending_date` has no time of day |
 | FR-11 / EA-5 / FT-6: "`split_group` is primary" → two splits, two questions | On unseen channels the title partly stands in for the channel, so that gain answers "can a title alone predict?", not "does the title matter beyond the creator?" (`split_time`) |
 | FR-14, UT-47, FT-10 added: robustness checks with pass criteria | §1.2, §1.3 and EA-4 promised single-title and per-country reruns but no requirement or test defined them; criteria were written before running |
+| FR-15, SA-1 – SA-6, UT-48 – UT-53, FT-11 added; `sentiment` model added to FR-6 | FR-5 only covered producing the scores; the effects analysis, its tests and the sentiment-only comparison model existed in code without a requirement or assumptions |
 
 **What we'd change in the spec:** the proposal only controlled for video age; we'd have written
 the "no leakage" and "creator vs. title" requirements up front. The within-channel time split,
