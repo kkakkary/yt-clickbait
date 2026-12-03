@@ -82,3 +82,15 @@ reviewed every change before committing; the agent never committed or pushed.
 ## Shared work: data pipeline, modeling, testing (all)
 
 <!-- Add cases from shared work here, or in your own section. -->
+
+### M3 submission review (In A Park)
+
+I used Codex to review the remote repository against the M3 rubric and trace the evidence
+for the project's tests and scaling claims.
+
+Codex initially said I needed to rerun the fast test suite to satisfy the Scaling criterion.
+I questioned that advice because we already had feature and embedding timings at 10,000,
+40,000, and 78,180 titles. Checking those measurements against the rubric showed that they
+already documented how those steps scaled and whether they met their performance budgets.
+Rerunning the fast suite would instead resolve the conflicting timings for the SPEC's
+10-second test budget.
