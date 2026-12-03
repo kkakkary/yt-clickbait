@@ -1,0 +1,84 @@
+# Agent-use log
+
+Which AI tools the team used, for what, and the cases where the agent was wrong and how we
+found out. Each section is written by the person who did that part of the work.
+
+How we worked with agents overall: requirements and acceptance tests in `docs/SPEC.md` first,
+then the agent implements until the tests pass, and a person reviews each result before the
+next step. `CLAUDE.md` holds the project rules the agent reads at the start of every session
+(commands, gotchas, decisions already made).
+
+---
+
+## Embeddings, scaling, robustness and repo upkeep (Rudy Ramachandran)
+
+### Tools and what they were used for
+
+| Tool | Used for |
+|---|---|
+| Claude Code (desktop app) | Drafting the embedding sections of the spec (FR-10 – FR-12, EA-1 – EA-9) and the acceptance tests (UT-8 – UT-18) before the code; implementing `models/embedding_model.py` one test at a time; setting up the environment on macOS 13; running tests and reading failures |
+| Claude Code | Real-data checks (UT-45, UT-46) and the CI `data-checks` job; fixing CI when ruff failed; timing scripts (`time_embeddings.py`, `time_features.py`); robustness checks (FR-14, `run_robustness.py`); README and spec updates |
+| Claude (artifacts in the desktop app) | First drafts of presentation slides and a simple figure of the fake-data test |
+
+I made the decisions (MiniLM, Ridge + clusters, k = 8, the split framing, what to commit) and
+reviewed every change before committing; the agent never committed or pushed.
+
+### Cases where the agent was wrong, and how it was found
+
+1. **UT-11 bar set without measuring.** The agent set the cosine bar for "great video!" vs
+   "great video!!!" at 0.9 without running the model. Running the slow tests gave 0.89 and the
+   test failed. The claim itself held (an unrelated title scored 0.15), so the bar became 0.85
+   and EA-3 was rewritten with the measured numbers.
+2. **Test count.** The agent wrote that the suite had 30 tests; counting the files showed 27.
+   It happened again later (it wrote 86 tests; collecting them showed 95), so test counts in
+   the spec are now always taken from `pytest --collect-only`.
+3. **Diagram didn't render.** The agent's Mermaid diagram (SPEC §4.2) didn't render on GitHub;
+   noticed on the repo page. Fixed with quoted labels and one edge per line.
+4. **Environment.** The first rebuilt environment still used an Intel Python left by conda's
+   uv, so torch failed to install again. Checking the binary with `file` showed x86_64.
+5. **Data test too strict.** The agent's first UT-46 check assumed a video can't trend before
+   it is published; it failed on 55 real videos. `trending_date` has no time of day, so a
+   trending day up to 9 h "before" publication is expected (and `age_days` is already clipped
+   to 1). Loosened to one day.
+6. **Which split to trust (caught by me).** The agent framed `split_group` (unseen channels)
+   as the honest headline, because on known creators the model "could recognise the creator".
+   Putting the TF-IDF views gain on a slide (+0.10 on unseen channels vs +0.01 on known
+   creators) made me question it: the unseen-channel gain is the bigger one, so it isn't the
+   conservative number. The agent then proposed "trust the smaller gain", which I also
+   rejected: it picked the right number for views for the wrong reason. From our own "compare
+   each creator to themselves" design decision, I argued that the "does clickbait work"
+   question needs same creators, different videos (`split_time`), while `split_group` answers
+   a separate question (can a title alone predict how a video does?), where the title partly
+   stands in for the channel. Final framing: two splits, two questions (SPEC FR-11). Checking
+   the code while doing this showed that the `split_time` channel baseline is mean log views
+   for all three targets, so creators' usual likes and comments per view aren't controlled;
+   this is now a stated limitation.
+7. **Wrong claim about k = 8.** In a slide draft the agent wrote that k = 8 is "the most
+   clusters that stay stable". Checking `reports/k_sweep.csv` showed clusters are stable up to
+   k = 9; the real reason is that 8 is the first k that splits sports highlights from sports
+   talk.
+8. **Side effects of running things.** Running the test-evidence script locally rewrote the
+   committed evidence logs in `reports/test-evidence/`; noticed in `git status` and restored.
+   Similarly, rerunning `build_features.py` produced a `sentiment.parquet` with the same
+   content but different bytes; checked with `DataFrame.equals`, recorded under NFR-2, and
+   the committed file restored. Since then the agent backs up data files and compares
+   checksums before and after any run that writes them.
+
+
+---
+
+## Rule-based features (In A Park)
+
+<!-- Tools used and for what; at least one case where the agent was wrong and how you noticed. -->
+
+## Sentiment features (Guillermo Montoya)
+
+<!-- Tools used and for what; at least one case where the agent was wrong and how you noticed. -->
+
+## TF-IDF features (Kevin Kakkary)
+
+<!-- Tools used and for what; at least one case where the agent was wrong and how you noticed. -->
+
+## Shared work: data pipeline, modeling, testing (all)
+
+<!-- Add cases from shared work here, or in your own section. -->
