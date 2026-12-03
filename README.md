@@ -221,7 +221,7 @@ list because they mostly mark music videos, sports, and news. TF-IDF still sees 
 
 **Sentiment.** VADER is the main, interpretable score; it reacts to caps and `!`, which
 matters for clickbait. Twitter-trained RoBERTa (`cardiffnlp/twitter-roberta-base-sentiment-latest`)
-is a stronger comparison.
+is a second, context-aware comparison.
 
 **Eight title clusters.** k-means needs the number of clusters up front. A sweep over k = 4 to
 16 (`scripts/run_k_sweep.py`) found no elbow in inertia and a silhouette of about 0.03 for
@@ -282,6 +282,7 @@ controls] vs. controls only, for `log_views`, `log_likes_per_view` and
 
 | Views, R² gain over controls | Unseen channels | Same creators, later videos |
 |---|---|---|
+| Sentiment (VADER + RoBERTa) | +0.001 | +0.000 |
 | Rules (14 clickbait features) | +0.016 | +0.002 |
 | Embeddings (MiniLM) | +0.063 | +0.014 |
 | TF-IDF (word 1–2 grams) | +0.100 | +0.014 |
@@ -298,7 +299,8 @@ disappears within creator.
 **3. Engagement.** The same models for likes and comments per view (rows where the creator
 turned them off are excluded, not zero). Numbers in titles go with fewer likes and comments
 per view. No tactic clearly helps views while hurting engagement, so the data do not show the
-classic "clickbait backlash".
+classic "clickbait backlash". Within creator, more negative titles go with slightly more
+comments per view (about 1–2% per SD; VADER and RoBERTa agree, `reports/sentiment_effects.csv`).
 
 **4. By category.** The same models for each of the top 10 categories. Effects are mostly
 unclear; Music shows the most negative tactics.
