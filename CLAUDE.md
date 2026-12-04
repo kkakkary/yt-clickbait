@@ -16,10 +16,11 @@ uv run python scripts/build_features.py [--skip-roberta] [--skip-embeddings]
 
 ## Gotchas
 
-- **iCloud.** The project sits in an iCloud-synced Documents folder. iCloud evicts files
-  ("dataless") and Python then hangs at 0% CPU reading them. The venv lives in
-  `.venv.nosync/` (iCloud skips `*.nosync`) with `.venv` as a symlink to it. Don't recreate
-  `.venv` as a real folder. Large files in `data/` can be evicted too.
+- **Location.** The project lives in `~/Projects/yt-clickbait`, outside iCloud. It used to be in
+  iCloud-synced Documents, where iCloud offloaded files, froze Python, and corrupted git's index
+  and created duplicate folders. Keep it out of any synced folder.
+- **Data comes from Git LFS** (`git lfs install` once, then `git pull`). Without git-lfs a pull
+  replaces the data with small pointer files.
 - Python pinned to 3.12; torch / sentence-transformers lag behind 3.14.
 - Language filter: lingua alone misreads short caps/name-heavy English titles. Drop only on
   evidence (non-Latin script, or lingua non-English plus foreign words/accents). Check any
