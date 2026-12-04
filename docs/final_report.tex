@@ -1,0 +1,281 @@
+\documentclass[9pt,letterpaper]{extarticle}
+\usepackage[margin=0.65in]{geometry}
+\usepackage{booktabs,tabularx,longtable,array,enumitem,xcolor,titlesec}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\usepackage{microtype}
+
+\setlist{nosep,leftmargin=1.4em}
+\titlespacing*{\section}{0pt}{7pt}{3pt}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+\renewcommand{\arraystretch}{1.0}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\small #1}}
+% Visible placeholder for anything the team still has to fill in. Remove before submitting.
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Does Clickbait Work? Title Features and Engagement\\[2pt] on YouTube Trending Videos}\\[5pt]
+DSC 200, Fall 2026 --- M3 Final Report\\
+In A Park, Rudy Ramachandran, Guillermo Montoya, Kevin Kakkary\\
+Repository: \url{https://github.com/kkakkary/yt-clickbait}
+\end{center}
+
+\section{Question, users and what we built}
+Creators and marketers use title tactics (capitals, ``!!!'', numbers, emoji, ``you won't
+believe'') without knowing whether they help. We ask which tactics go with more \textbf{views}
+on trending videos, which go with weaker \textbf{engagement} (likes or comments per view), and
+whether this differs by category. Everything is correlation among videos that already trended.
+
+The pipeline turns 806{,}320 daily snapshot rows from the Kaggle \emph{YouTube Trending Video
+Dataset} (US, GB, CA; August 2020 to April 2024) into 78{,}180 English-titled videos, one row
+each. Every title gets 14 rule features, VADER and RoBERTa sentiment, TF-IDF terms and a MiniLM
+embedding. We then fit (i)~Ridge models on held-out data to see what titles predict, and
+(ii)~OLS with channel-clustered 95\% intervals, pooled and with channel fixed effects, to see
+which tactics survive when a creator is compared only with themselves. Controls: video age,
+category, publish week, hour and weekday, tag count, description length and country count.
+
+\section{Results}
+\textbf{Titles predict views for unseen creators but add little once the creator is known.}
+
+\begin{center}\small
+\begin{tabular}{lcc}
+\toprule
+$R^2$ gain over controls only, log views & Unseen channels & Same creators, later videos\\
+\midrule
+Controls only ($R^2$ itself) & 0.315 & 0.635\\
++ sentiment & +0.001 & +0.000\\
++ 14 rule features & +0.016 & +0.002\\
++ MiniLM embeddings & +0.063 & +0.014\\
++ TF-IDF (word 1--2 grams) & +0.100 & +0.014\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{No tactic clearly raises views within a creator.} Several look helpful when all creators
+are pooled; most of that is \emph{which channels} use them.
+
+\begin{center}\small
+\begin{tabular}{lccl}
+\toprule
+Effect on log views per 1 SD & Pooled & Within creator & Within-creator verdict\\
+\midrule
+Hashtag & +0.109 & +0.008 & no clear effect\\
+Caps ratio & +0.091 & +0.016 & no clear effect\\
+\code{|} or \code{:} & +0.066 & $-$0.009 & no clear effect\\
+Emoji count & +0.035 & +0.005 & no clear effect\\
+Second person & +0.012 & $-$0.002 & no clear effect\\
+Clickbait phrases & $-$0.031 & $-$0.010 & hurts\\
+Exclamation marks & $-$0.067 & $-$0.009 & hurts\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+\item \textbf{Engagement.} Within creator, titles containing a number have about 2.7\% fewer
+likes and comments per view. Exclamation marks and clickbait phrases go with slightly more likes
+per view. No tactic clearly raises views while lowering engagement, so we find no ``clickbait
+backlash''.
+\item \textbf{Sentiment.} Neither score clearly goes with views within a creator. More negative
+titles go with about 1--2\% more comments per view per SD; VADER and RoBERTa agree in direction.
+\item \textbf{Categories and clusters.} Category effects are mostly unclear; Music shows the most
+negative ones. Eight embedding clusters group titles by topic and format; the two most extreme
+(sports and football highlights) are driven by a few channels.
+\end{itemize}
+
+\section{Why we believe the result is correct}
+\begin{itemize}
+\item \textbf{Tests in CI.} 95 tests. On the latest \code{main} run, 79 fast tests, the slow
+model tests (UT-14 skips for lack of a GPU; it passes on an Apple M1) and 6 real-data checks all
+passed, as did \code{ruff}.
+\item \textbf{Input data checks} on the real files (UT-45, UT-46): joins on \code{video\_id} in
+identical order, types, ranges, and missingness (engagement is missing exactly when YouTube
+hides it). Each check was shown to fail on a deliberately broken copy.
+\item \textbf{Planted answers.} On synthetic data built so that pooled OLS is biased upward, the
+fixed-effects model recovers the true within-channel effect of $-0.10$ (UT-29). Sentiment
+effects recover a planted 0.5 (UT-50).
+\item \textbf{No leakage.} Changing test rows does not change the fitted scaler, Ridge or
+k-means (UT-15, UT-18, UT-19, UT-24, UT-25, UT-36); a row's channel baseline ignores its own
+target (UT-6).
+\item \textbf{Agreement between paths.} Two independent code paths give the same TF-IDF scores to
+within 0.0001 $R^2$, and the robustness rerun on all videos matches the main table to within
+$5\times10^{-5}$.
+\item \textbf{Reading the data.} The language filter drops 4{,}050 of 82{,}230 videos; about
+29 of 30 sampled drops are truly non-English.
+\item \textbf{Robustness, with criteria fixed before running.} On single-title videos and each
+country, 19 of 24 checks pass. In every subset no within-creator verdict reverses, no tactic
+clearly raises views, and numbers never clearly raise engagement. The five failures: the
+``more than 80\% of the pooled effect disappears'' rule misses in US, GB and CA (in GB and CA one
+effect turns clearly negative); TF-IDF and embeddings are nearly tied in GB; and on single-title
+videos the TF-IDF within-creator gain is +0.031 against a 0.03 limit, which we have not explained.
+\end{itemize}
+
+\section{Scaling}
+Measured at 10k, 40k and the full 78k titles on an Apple-silicon laptop CPU.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{Yrrrll}
+\toprule
+Step & 10k & 40k & 78k & Budget & Met?\\
+\midrule
+Rules + VADER + TF-IDF & 1.0 s & 3.8 s & 7.5 s & $<$120 s (whole script: 10 s) & yes\\
+MiniLM embedding & 24 s & 104 s & 195 s & $<$600 s & yes\\
+Reload embeddings from cache & 0.05 s & 0.05 s & 0.05 s & $<$5 s & yes\\
+k-means, $k=8$ & 3 s & 9 s & 16 s & none set & --\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Time grows linearly with titles. \textbf{RoBERTa is the slowest step}: about 62 titles/s on CPU,
+so about 21 minutes for all titles and 3.5 hours at 10$\times$; its scores are cached. At
+10$\times$, embedding would take about 33 minutes and a 1.2 GB file. Building the dataset from
+the raw files took 50 s once; assuming linear growth, 10$\times$ is about 8 minutes (an estimate,
+not measured). At 50k training rows the rule-feature Ridge fits in 0.36 s against 0.26 s for
+controls only. The full model and robustness scripts (about 4 and 45 minutes) were timed but not
+measured across data sizes.
+
+\textbf{One budget is missed in one setting.} NFR-3 asks for the fast tests
+(\code{-m "not slow"}) in under 10 s. CI meets it (6.4 s). On a laptop that has pulled the real
+data, the same command also runs the real-data checks and took 75--79 s (Apple M1). Without
+them it takes 2.7 s. The budget was written before those checks existed.
+
+\section{Main trade-offs}
+\begin{itemize}
+\item \textbf{Two splits instead of one headline.} Holding out whole channels asks ``can a title
+alone predict?'', but the title then partly identifies the channel. Testing each channel's later
+videos asks ``does the title matter beyond the creator?'' but covers only channels with at least
+10 videos. We report both with their questions.
+\item \textbf{Out-of-fold channel baseline, not leave-one-out.} Leave-one-out falls exactly as a
+row's own views rise, so a model could read the target back.
+\item \textbf{Interpretable linear models, no fine-tuned transformer.} We need coefficients with
+intervals that a creator can act on; we give up some predictive accuracy.
+\item \textbf{Strict evidence for dropping a title.} Trusting the language detector alone dropped
+about a third of English titles (``KSI TALENT SHOW'' was labelled Tagalog). We drop only on a
+non-Latin script, or a non-English label plus foreign words or accents.
+\item \textbf{Latest snapshot per video.} One row per video avoids counting long-trending videos
+many times, at the cost of the trajectory.
+\item \textbf{$k=8$ clusters by stability.} Inertia and silhouette ($\approx$0.03) pick no $k$.
+Clusters are stable across seeds up to $k=9$, and 8 is the first to separate sports highlights
+from sports talk; the cost is channel concentration (42--51\%) in two clusters.
+\end{itemize}
+
+\section{Limits}
+\begin{itemize}
+\item Trending videos only, and association only. Subscriber count, thumbnail, video length and
+promotion are not in the data.
+\item The channel baseline is each channel's typical \emph{views}, so same-creator engagement
+gains in prediction (up to +0.27 $R^2$) still include recognising the creator.
+\item Effects are small (about 0.01--0.03 log views per SD). We test many cells, so some category
+results will exclude zero by chance.
+\item English titles only; data ends April 2024. Country subsets overlap and are not independent
+replications.
+\end{itemize}
+
+\section{Why we think it is done}
+All five ``done when'' items in the spec have working code and an output (Appendix~A), the main
+findings survive the robustness subsets, and what is partial is stated: NFR-2 holds for file
+content but not bytes for one file, NFR-3's test budget depends on whether the data is present,
+and 5 of 24 robustness checks fail on exact sizes or model order. Stretch goals (fine-tuning,
+fetching subscriber counts and video length) were not attempted.
+
+\section{Agent use}
+We wrote requirements and acceptance tests first, let agents implement against them, and had a
+person review each step; the full log is \code{docs/AGENT\_LOG.md}.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lYY}
+\toprule
+Member & Tools and use & A case where the agent was wrong, and how we found it\\
+\midrule
+Rudy Ramachandran & Claude Code: embedding spec, tests and code, real-data checks, CI,
+timing, robustness. Claude: slide drafts. & It argued that the unseen-channel split was the
+conservative headline. Putting the numbers on a slide (+0.10 there, +0.01 on known creators)
+showed it was the \emph{larger} gain. We reframed as two questions.\\
+In A Park & Codex: review of the repository against the M3 rubric. & It said the fast tests had
+to be rerun to satisfy the Scaling criterion. Checking the rubric showed the existing 10k/40k/78k
+timings already did that.\\
+Kevin Kakkary & Claude Code: data pipeline, TF-IDF model, model comparison, effects, report, slides. & Its language filter dropped about a third of English titles on real data (``KSI TALENT SHOW'' read as Tagalog). Reading samples of dropped titles showed it; the rule was rewritten.\\
+Guillermo Montoya & \todo{tools and use} & \todo{one case and how it was found}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\clearpage
+\appendix
+\section{Acceptance criteria from the M2 spec, with evidence}
+$\star$ marks the criteria submitted for grading. UT = unit test, FT = functional test.
+
+\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.27\linewidth}p{0.09\linewidth}>{\raggedright\arraybackslash}p{0.56\linewidth}}
+\toprule
+Criterion & Status & Evidence\\
+\midrule
+\endhead
+$\star$FR-1 one row per video & Met & UT-1, FT-1: 78{,}180 unique \code{video\_id}\\
+$\star$FR-2 14 rule features & Met & UT-2, UT-3, FT-2\\
+$\star$FR-3 channel and time splits & Met & UT-4, UT-5; UT-46 finds no channel on both sides\\
+FR-4 English filter & Met & \code{test\_language.py}; sampled drops about 29/30 correct\\
+FR-5 sentiment & Met & \code{test\_sentiment.py}, UT-48, UT-49\\
+FR-6 baseline and title models & Met & FT-3: \code{model\_comparison.csv}, 42 rows\\
+FR-7 coefficients, fixed effects, category & Met & UT-29--UT-34; \code{effects.csv}, 924 rows\\
+FR-8 title history, category names & Met & \code{test\_title\_history}; 2.9\% of videos changed title\\
+FR-9 report ranking tactics & Met & \code{04\_report.ipynb}: six figures; UT-40--UT-44. \todo{teammate sign-off on FT-9 step 4}\\
+FR-10 embeddings & Met & UT-8, UT-12, UT-13, UT-45: $78{,}180\times384$\\
+FR-11 embedding models & Met & UT-15--UT-17, FT-6. Over rules, unseen channels: +0.051 views, +0.070 likes, +0.074 comments\\
+FR-12 title clusters & Met & UT-18, FT-7: \code{embedding\_clusters.csv}, human review of labels\\
+$\star$NFR-1 no leakage & Met & UT-6, UT-15, UT-18, UT-19, UT-23--UT-25\\
+$\star$NFR-2 reproducibility & Partly & Reruns give identical rule features and TF-IDF; \code{sentiment.parquet} has identical content but different bytes. UT-14 passes on Apple M1\\
+$\star$NFR-3 performance & Partly & Feature script 10 s (budget 120 s). Fast tests 6.4 s in CI, 75--79 s locally with real data (budget 10 s)\\
+NFR-4 data alignment & Met & FT-2: shuffled split raises ``out of sync''\\
+NFR-5 maintainability & Met & \code{ruff check} in CI; logic in \code{src/ytclickbait/}\\
+NFR-6 privacy and storage & Met & Public CC0 data; large files in Git LFS\\
+$\star$UT-1, UT-2, UT-4 & Pass & CI\\
+UT-3, UT-5--UT-18 & Pass & CI (UT-14 on a local GPU only)\\
+$\star$FT-1, FT-2 & Pass & Run on the real data; log in \code{reports/test-evidence/}\\
+$\star$FT-3 & Pass & Title models score above controls only on both splits for views\\
+FT-4, FT-5 & Pass & CI; for the FT-4 time limit see NFR-3\\
+FT-6, FT-7 & Pass & Comparison table; cluster report reviewed by a person\\
+\midrule
+D1--D5 ``done when'' & Met & D1: FR-1, 4, 8. D2: FR-2, 5, 10. D3: FR-3, 6, 11. D4: FR-7, 12. D5: FR-9\\
+\bottomrule
+\end{longtable}
+
+\normalsize
+\section{Changes to the spec since M2}
+\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.46\linewidth}>{\raggedright\arraybackslash}p{0.49\linewidth}}
+\toprule
+Change & Reason\\
+\midrule
+\endhead
+FR-3: equal publish times may sit on both sides of the time split; test size is
+$\lceil 0.2n\rceil$ & ``All test videos newer'' cannot hold when timestamps tie\\
+FR-4: language rule stated precisely (letter counts, word list, accent share) & The M2 wording
+could not be tested exactly\\
+FR-11, EA-5, FT-6: ``unseen channels is primary'' replaced by two splits, two questions & On
+unseen channels the title partly stands in for the channel\\
+Channel baseline: leave-one-out replaced by out-of-fold & Leave-one-out leaks the target\\
+UT-11 bar lowered from 0.9 to 0.85; EA-3 rewritten & Measured 0.89 (unrelated title 0.15); the
+bar had been set before measuring\\
+UT-15--UT-17 test the shared \code{fit\_ridge} and \code{score} & Duplicate embedding copy
+removed, so tests cover the code that runs\\
+FR-12: $k=8$ justified by a sweep over $k=4$--16 & M2 gave no rule for choosing $k$\\
+NFR-3: embedding time budgets added & Needed a measurable budget; set before measuring\\
+Added UT-45, UT-46 and a CI \code{data-checks} job & M2 tests used synthetic data only\\
+UT-46: trending date may be one day before publication & 55 videos, up to 9 h; trending dates
+have no time of day\\
+Added FR-13 (TF-IDF model), UT-19--UT-28, FT-8 & The TF-IDF model had no requirement of its own\\
+Added effects and ranking tests UT-29--UT-44, FT-9 & Needed to verify FR-6, FR-7 and FR-9\\
+Added FR-14 (robustness), UT-47, FT-10 & M2 promised these reruns without a requirement;
+pass criteria written before running\\
+Added FR-15 (sentiment effects), UT-48--UT-53, FT-11; sentiment model added to FR-6 & FR-5 only
+covered producing the scores\\
+\bottomrule
+\end{longtable}
+
+\end{document}

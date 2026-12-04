@@ -75,9 +75,38 @@ reviewed every change before committing; the agent never committed or pushed.
 
 <!-- Tools used and for what; at least one case where the agent was wrong and how you noticed. -->
 
-## TF-IDF features (Kevin Kakkary)
+## Data pipeline, TF-IDF model, comparison and report (Kevin Kakkary)
 
-<!-- Tools used and for what; at least one case where the agent was wrong and how you noticed. -->
+### Tools and what they were used for
+
+| Tool | Used for |
+|---|---|
+| Claude Code (VS Code; Claude Opus 5.5 and Sonnet 5.5) | Project scaffold and environment; first version of the data pipeline (load, clean, language filter, splits) and feature code with tests; Kaggle download and the first real-data run |
+| Claude Code | TF-IDF Ridge model, runner and results notebook (FR-13, UT-19 - UT-28); model comparison, OLS effects, tactic ranking and report notebook (FR-6, FR-7, FR-9); spec rows, branches and pull requests |
+| Claude Code | Explaining methods (R^2, OLS vs. Ridge, how the creator is held fixed); TF-IDF slide visuals and talk script; reviewing the slide deck against the rubric; building the spec PDF; moving the project out of iCloud; drafting the M3 report |
+
+Method choices (VADER + RoBERTa sentiment, MiniLM, dropping non-English titles, latest
+snapshot per video, channel-grouped split) were decided with me before the agent built them.
+
+### Cases where the agent was wrong, and how it was found
+
+1. **Language filter dropped English titles.** The agent's first rule required English
+   confidence of at least 0.5. A run on made-up data kept only 57 of about 500 videos, and the
+   filter turned out to drop 465 of 522 titles. The second rule (detector's top guess is
+   English) looked fine there but dropped about a third of English titles on real data
+   ("KSI TALENT SHOW" came out as Tagalog), found by reading samples of dropped titles. The
+   third rule drops only on a non-Latin script, or a non-English label plus foreign words or
+   accents; about 29 of 30 sampled drops are correct.
+2. **Two leaks and a stale cache in the first pipeline.** The TF-IDF vocabulary was fit on
+   `split_group` train rows, which include `split_time` test rows; the leave-one-out channel
+   baseline leaked each train row's own target; and the embedding cache checked only the row
+   count, so changed titles could reuse old vectors. All three were found by a separate
+   reviewer-agent pass before the first commit and checked against the code. The tests the
+   first agent had written did not catch them.
+3. **Test rows leaked into a fill value.** In the TF-IDF model, missing channel baselines were
+   filled with a mean over all rows, test rows included. A security-review pass found it. The
+   fill now uses train rows only, with a test that changes the test rows and checks that the
+   train features do not move (UT-25). Rerunning gave the same results to four decimals.
 
 ## Shared work: data pipeline, modeling, testing (all)
 
