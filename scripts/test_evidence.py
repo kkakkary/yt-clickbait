@@ -91,6 +91,10 @@ def main():
     for case_id, file, function in unit_rows:
         status = case_status(cases, file, function)
         suite = "full" if args.full else "fast"
+        if status == "not run" and (Path(file).stem, function) in pipeline_cases:
+            # full_data tests (e.g. UT-45) only run in the pipeline suite
+            status = case_status(pipeline_cases, file, function)
+            suite = "pipeline"
         lines.append(
             f"| {case_id} | {status} | `{file}::{function}` · [{suite} log]({suite}.log) |"
         )
