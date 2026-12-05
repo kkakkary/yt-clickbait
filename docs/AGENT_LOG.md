@@ -73,7 +73,31 @@ reviewed every change before committing; the agent never committed or pushed.
 
 ## Sentiment features (Guillermo Montoya)
 
-<!-- Tools used and for what; at least one case where the agent was wrong and how you noticed. -->
+### Tools and what they were used for
+
+| Tool | Used for |
+|---|---|
+| Claude Code | Sentiment code, fixes and tests, the sentiment effects analysis, the sentiment-only model, results, spec/README updates, slides |
+
+### Cases where the agent was wrong, and how it was found
+
+1. **RoBERTa columns silently dropped.** The sentiment feature code silently overwrote the
+   `sentiment.parquet` file without the RoBERTa columns on it, which meant that the model was
+   fit using only controls and VADER columns. Found by auditing the code and outputs, fixed
+   and tested (UT-48, UT-49).
+2. **A command that would have broken a test file.** The agent tried to add tests with a shell
+   command that didn't work, and it skipped the diff review. Found by
+   reading the command before approving it; redone as a normal file edit.
+3. **An overstated claim.** An agent said TF-IDF and embeddings add "10–20×" more than
+   sentiment. Recomputing the numbers showed this only holds for comments (views: about
+   140×); the sentence was fixed.
+4. **Wrong row count in its plan.** The agent planned for 42 existing rows in
+   `model_comparison.csv`, but there were 36 (6 models × 3 targets × 2 splits). Found by
+   checking the file before approving the plan.
+5. **Missing data setup.** The first audit read the data files before Git LFS was
+   installed, so they were small pointer files instead of the real data. Found from a
+   `git-lfs not found` line in the output; installed Git LFS, pulled the real data and redid
+   the data checks.
 
 ## Data pipeline, TF-IDF model, comparison and report (Kevin Kakkary)
 
