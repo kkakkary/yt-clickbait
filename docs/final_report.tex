@@ -200,7 +200,7 @@ In A Park & Codex: review of the repository against the M3 rubric. & It said the
 to be rerun to satisfy the Scaling criterion. Checking the rubric showed the existing 10k/40k/78k
 timings already did that.\\
 Kevin Kakkary & Claude Code: data pipeline, TF-IDF model, model comparison, effects, report, slides. & Its language filter dropped about a third of English titles on real data (``KSI TALENT SHOW'' read as Tagalog). Reading samples of dropped titles showed it; the rule was rewritten.\\
-Guillermo Montoya & \todo{tools and use} & \todo{one case and how it was found}\\
+Guillermo Montoya & Claude Code: sentiment code, fixes and tests, the sentiment effects analysis, the sentiment-only model, results, spec/README updates, slides. & The sentiment feature code silently overwrote the \code{sentiment.parquet} file without the RoBERTa columns on it, which meant that the model was fit using only controls and vader columns. Found by auditing the code and outputs, fixed and tested.\\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -228,6 +228,7 @@ FR-9 report ranking tactics & Met & \code{04\_report.ipynb}: six figures; UT-40-
 FR-10 embeddings & Met & UT-8, UT-12, UT-13, UT-45: $78{,}180\times384$\\
 FR-11 embedding models & Met & UT-15--UT-17, FT-6. Over rules, unseen channels: +0.051 views, +0.070 likes, +0.074 comments\\
 FR-12 title clusters & Met & UT-18, FT-7: \code{embedding\_clusters.csv}, human review of labels\\
+FR-15 sentiment effects & Met & UT-50--UT-53, FT-11: \code{sentiment\_effects.csv} (96 rows), \code{sentiment\_gain.csv}.\\
 $\star$NFR-1 no leakage & Met & UT-6, UT-15, UT-18, UT-19, UT-23--UT-25\\
 $\star$NFR-2 reproducibility & Partly & Reruns give identical rule features and TF-IDF; \code{sentiment.parquet} has identical content but different bytes. UT-14 passes on Apple M1\\
 $\star$NFR-3 performance & Partly & Feature script 10 s (budget 120 s). Fast tests 6.4 s in CI, 75--79 s locally with real data (budget 10 s)\\
