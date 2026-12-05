@@ -79,7 +79,7 @@ to 3.12 (torch and sentence-transformers don't support 3.14 yet).
 
 ```bash
 uv sync                                   # create .venv and install everything
-uv run pytest -m "not slow"               # fast tests, no model downloads
+uv run pytest -m "not slow and not full_data"   # fast tests (< 10 s), no model downloads
 uv run pytest                             # also the RoBERTa and MiniLM tests (downloads ~600 MB)
 uv run pytest -m full_data                # checks on the real data (needs git lfs pull)
 uv run ruff check . && uv run ruff format .   # run before pushing; CI fails on lint errors
@@ -92,7 +92,7 @@ torch; results match to within rounding):
 ```bash
 uv venv --python 3.12
 uv pip install -e . pytest ruff ipykernel
-uv run --no-sync pytest -m "not slow"
+uv run --no-sync pytest -m "not slow and not full_data"
 ```
 
 For the notebooks, register the environment as a Jupyter kernel:

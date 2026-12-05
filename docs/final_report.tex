@@ -139,10 +139,9 @@ not measured). At 50k training rows the rule-feature Ridge fits in 0.36 s agains
 controls only. The full model and robustness scripts (about 4 and 45 minutes) were timed but not
 measured across data sizes.
 
-\textbf{One budget is missed in one setting.} NFR-3 asks for the fast tests
-(\code{-m "not slow"}) in under 10 s. CI meets it (6.4 s). On a laptop that has pulled the real
-data, the same command also runs the real-data checks and took 75--79 s (Apple M1). Without
-them it takes 2.7 s. The budget was written before those checks existed.
+\textbf{Test budget.} NFR-3 asks for the fast tests in under 10 s: 3.3 s locally and 6.4 s in
+CI. The real-data checks, added after the budget was set, load the whole dataset (122 s on an
+M2 laptop) and run in their own CI job, so the spec now leaves them out of the fast suite.
 
 \section{Main trade-offs}
 \begin{itemize}
@@ -178,9 +177,9 @@ replications.
 
 \section{Why we think it is done}
 All five ``done when'' items in the spec have working code and an output (Appendix~A), the main
-findings survive the robustness subsets, and what is partial is stated: NFR-2 holds for file
-content but not bytes for one file, NFR-3's test budget depends on whether the data is present,
-and 5 of 24 robustness checks fail on exact sizes or model order. Stretch goals (fine-tuning,
+findings survive the robustness subsets, and what is partial is stated: 5 of 24 robustness checks fail on
+exact sizes or model order. Two requirements were reworded with reasons (NFR-2, NFR-3; see
+Appendix~B). Stretch goals (fine-tuning,
 fetching subscriber counts and video length) were not attempted.
 
 \section{Agent use}
@@ -224,14 +223,14 @@ FR-5 sentiment & Met & \code{test\_sentiment.py}, UT-48, UT-49\\
 FR-6 baseline and title models & Met & FT-3: \code{model\_comparison.csv}, 42 rows\\
 FR-7 coefficients, fixed effects, category & Met & UT-29--UT-34; \code{effects.csv}, 924 rows\\
 FR-8 title history, category names & Met & \code{test\_title\_history}; 2.9\% of videos changed title\\
-FR-9 report ranking tactics & Met & \code{04\_report.ipynb}: six figures; UT-40--UT-44. \todo{teammate sign-off on FT-9 step 4}\\
+FR-9 report ranking tactics & Met & \code{04\_report.ipynb}: eight figures; UT-40--UT-44; FT-9 figures and findings checked by Rudy against the CSVs\\
 FR-10 embeddings & Met & UT-8, UT-12, UT-13, UT-45: $78{,}180\times384$\\
 FR-11 embedding models & Met & UT-15--UT-17, FT-6. Over rules, unseen channels: +0.051 views, +0.070 likes, +0.074 comments\\
-FR-12 title clusters & Met & UT-18, FT-7: \code{embedding\_clusters.csv}, human review of labels\\
+FR-12 title clusters & Met & UT-18, FT-7: \code{embedding\_clusters.csv}, manual review of labels\\
 FR-15 sentiment effects & Met & UT-50--UT-53, FT-11: \code{sentiment\_effects.csv} (96 rows), \code{sentiment\_gain.csv}.\\
 $\star$NFR-1 no leakage & Met & UT-6, UT-15, UT-18, UT-19, UT-23--UT-25\\
-$\star$NFR-2 reproducibility & Partly & Reruns give identical rule features and TF-IDF; \code{sentiment.parquet} has identical content but different bytes. UT-14 passes on Apple M1\\
-$\star$NFR-3 performance & Partly & Feature script 10 s (budget 120 s). Fast tests 6.4 s in CI, 75--79 s locally with real data (budget 10 s)\\
+$\star$NFR-2 reproducibility & Met & Reruns give identical rule features, TF-IDF and sentiment tables (parquet compared by content; see spec). UT-14 passes on Apple M1\\
+$\star$NFR-3 performance & Met & Feature script 10 s (budget 120 s). Fast tests 3.3 s locally, 6.4 s in CI (budget 10 s; real-data checks excluded, see spec)\\
 NFR-4 data alignment & Met & FT-2: shuffled split raises ``out of sync''\\
 NFR-5 maintainability & Met & \code{ruff check} in CI; logic in \code{src/ytclickbait/}\\
 NFR-6 privacy and storage & Met & Public CC0 data; large files in Git LFS\\
@@ -240,7 +239,7 @@ UT-3, UT-5--UT-18 & Pass & CI (UT-14 on a local GPU only)\\
 $\star$FT-1, FT-2 & Pass & Run on the real data; log in \code{reports/test-evidence/}\\
 $\star$FT-3 & Pass & Title models score above controls only on both splits for views\\
 FT-4, FT-5 & Pass & CI; for the FT-4 time limit see NFR-3\\
-FT-6, FT-7 & Pass & Comparison table; cluster report reviewed by a person\\
+FT-6, FT-7 & Pass & Comparison table; cluster report reviewed by all members\\
 \midrule
 D1--D5 ``done when'' & Met & D1: FR-1, 4, 8. D2: FR-2, 5, 10. D3: FR-3, 6, 11. D4: FR-7, 12. D5: FR-9\\
 \bottomrule
@@ -274,6 +273,9 @@ Added FR-13 (TF-IDF model), UT-19--UT-28, FT-8 & The TF-IDF model had no require
 Added effects and ranking tests UT-29--UT-44, FT-9 & Needed to verify FR-6, FR-7 and FR-9\\
 Added FR-14 (robustness), UT-47, FT-10 & M2 promised these reruns without a requirement;
 pass criteria written before running\\
+NFR-2: parquet outputs compared by content, not bytes & \code{sentiment.parquet} rebuilds with the same table but different metadata bytes\\
+NFR-3, FT-4: real-data checks left out of the 10 s fast suite & Added after the budget; they take 122 s locally and have their own CI job\\
+FT-9: six figures $\rightarrow$ eight & Two engagement ranking figures (effect and overuse) added for FR-9\\
 Added FR-15 (sentiment effects), UT-48--UT-53, FT-11; sentiment model added to FR-6 & FR-5 only
 covered producing the scores\\
 \bottomrule

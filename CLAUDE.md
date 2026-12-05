@@ -7,7 +7,7 @@ YouTube videos (Kaggle rsrishav dataset, US/GB/CA). See README.md for method and
 
 ```bash
 uv sync
-uv run pytest -m "not slow"     # ~2s
+uv run pytest -m "not slow and not full_data"   # ~3s
 uv run pytest                   # ~1 min, runs RoBERTa + MiniLM
 uv run ruff check . && uv run ruff format .
 uv run python scripts/build_dataset.py
