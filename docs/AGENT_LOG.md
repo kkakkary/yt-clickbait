@@ -10,7 +10,7 @@ next step. `CLAUDE.md` holds the project rules the agent reads at the start of e
 
 ---
 
-## Embeddings, scaling, robustness and repo upkeep (Rudy Ramachandran)
+## Embeddings, scaling, robustness, CI, and repo upkeep (Rudy Ramachandran)
 
 ### Tools and what they were used for
 
@@ -67,9 +67,17 @@ reviewed every change before committing; the agent never committed or pushed.
 
 ---
 
-## Rule-based features (In A Park)
+## Repo upkeep (In A Park)
 
-<!-- Tools used and for what; at least one case where the agent was wrong and how you noticed. -->
+I used Codex to review the remote repository against the M3 rubric and trace the evidence
+for the project's tests and scaling claims.
+
+Codex initially said I needed to rerun the fast test suite to satisfy the Scaling criterion.
+I questioned that advice because we already had feature and embedding timings at 10,000,
+40,000, and 78,180 titles. Checking those measurements against the rubric showed that they
+already documented how those steps scaled and whether they met their performance budgets.
+Rerunning the fast suite would instead resolve the conflicting timings for the SPEC's
+10-second test budget.
 
 ## Sentiment features (Guillermo Montoya)
 
@@ -132,18 +140,5 @@ snapshot per video, channel-grouped split) were decided with me before the agent
    fill now uses train rows only, with a test that changes the test rows and checks that the
    train features do not move (UT-25). Rerunning gave the same results to four decimals.
 
-## Shared work: data pipeline, modeling, testing (all)
 
-<!-- Add cases from shared work here, or in your own section. -->
 
-### M3 submission review (In A Park)
-
-I used Codex to review the remote repository against the M3 rubric and trace the evidence
-for the project's tests and scaling claims.
-
-Codex initially said I needed to rerun the fast test suite to satisfy the Scaling criterion.
-I questioned that advice because we already had feature and embedding timings at 10,000,
-40,000, and 78,180 titles. Checking those measurements against the rubric showed that they
-already documented how those steps scaled and whether they met their performance budgets.
-Rerunning the fast suite would instead resolve the conflicting timings for the SPEC's
-10-second test budget.
